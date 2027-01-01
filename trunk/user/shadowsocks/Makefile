@@ -40,17 +40,12 @@ else
 config_test: config_ss
 endif
 
-configure_ss:
-	PKG_CONFIG_LIBDIR=$(STAGEDIR)/lib/pkgconfig \
-	cmake -S $(SRC_SS_NAME) -B $(SRC_SS_NAME)/build \
-		-DCMAKE_SYSTEM_NAME=Linux \
-		-DCMAKE_SYSTEM_PROCESSOR=mipsel \
-		-DCMAKE_C_COMPILER=$(CROSS_COMPILE)gcc \
-		-DCMAKE_FIND_ROOT_PATH=$(STAGEDIR) \
-		-DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
-		-DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \
-		-DCMAKE_BUILD_TYPE=MinSizeRel \
-		-DBUILD_TESTING=OFF
+config_ss:
+	( if [ -f ./ss_config_done ]; then \
+		echo "the same configuration"; \
+	else \
+		make configure_ss && touch ss_config_done; \
+	fi )
 
 config_ssr:
 	( if [ -f ./ssr_config_done ]; then \
@@ -75,16 +70,16 @@ configure_ssr:
 	)
 
 configure_ss:
-	( cd $(SRC_SS_NAME) ; \
-	ac_cv_prog_PCRE_CONFIG="$(STAGEDIR)/bin/pcre-config" \
-	./configure \
-		--prefix=/usr \
-		--disable-documentation \
-		--disable-ssp \
-		--disable-assert \
-		--host=$(HOST_TARGET) \
-		--build=$(HOST_BUILD) ; \
-	)
+	PKG_CONFIG_LIBDIR=$(STAGEDIR)/lib/pkgconfig \
+	cmake -S $(SRC_SS_NAME) -B $(SRC_SS_NAME)/build \
+		-DCMAKE_SYSTEM_NAME=Linux \
+		-DCMAKE_SYSTEM_PROCESSOR=mipsel \
+		-DCMAKE_C_COMPILER=$(CROSS_COMPILE)gcc \
+		-DCMAKE_FIND_ROOT_PATH=$(STAGEDIR) \
+		-DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
+		-DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \
+		-DCMAKE_BUILD_TYPE=MinSizeRel \
+		-DBUILD_TESTING=OFF
 
 clean: clean_ssr clean_ss
 	rm -f ssr_config_done ss_config_done
