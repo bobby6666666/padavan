@@ -12,7 +12,10 @@ all: extract_test config_test
 ifeq ($(CONFIG_FIRMWARE_INCLUDE_SHADOWSOCKS),y)
 	$(MAKE) -j$(HOST_NCPU) -C $(SRC_SSR_NAME)
 endif
-	$(MAKE) -j$(HOST_NCPU) -C $(SRC_SS_NAME)
+	cmake --build $(SRC_SS_NAME)/build --parallel $(HOST_NCPU) --target ss-redir ss-local
+ifeq ($(CONFIG_FIRMWARE_INCLUDE_SSSERVER),y)
+	cmake --build $(SRC_SS_NAME)/build --target ss-server
+endif
 ifeq ($(CONFIG_FIRMWARE_INCLUDE_SHADOWSOCKS),y)
 extract_test: extract_ssr_test extract_ss_test
 else
@@ -37,12 +40,17 @@ else
 config_test: config_ss
 endif
 
-config_ss:
-	( if [ -f ./ss_config_done ]; then \
-		echo "the same configuration"; \
-	else \
-		make configure_ss && touch ss_config_done; \
-	fi )
+configure_ss:
+	PKG_CONFIG_LIBDIR=$(STAGEDIR)/lib/pkgconfig \
+	cmake -S $(SRC_SS_NAME) -B $(SRC_SS_NAME)/build \
+		-DCMAKE_SYSTEM_NAME=Linux \
+		-DCMAKE_SYSTEM_PROCESSOR=mipsel \
+		-DCMAKE_C_COMPILER=$(CROSS_COMPILE)gcc \
+		-DCMAKE_FIND_ROOT_PATH=$(STAGEDIR) \
+		-DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
+		-DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \
+		-DCMAKE_BUILD_TYPE=MinSizeRel \
+		-DBUILD_TESTING=OFF
 
 config_ssr:
 	( if [ -f ./ssr_config_done ]; then \
@@ -87,9 +95,7 @@ clean_ssr:
 	fi )
 
 clean_ss:
-	( if [ -f $(SRC_SS_NAME)/Makefile ] ; then \
-		$(MAKE) -C $(SRC_SS_NAME) distclean ; \
-	fi )
+	rm -rf $(SRC_SS_NAME)/build
 	
 romfs:
 ifeq ($(CONFIG_FIRMWARE_INCLUDE_SHADOWSOCKS),y)
@@ -108,9 +114,9 @@ ifeq ($(CONFIG_FIRMWARE_INCLUDE_SHADOWSOCKS),y)
 	$(ROMFSINST) $(THISDIR)/ss/ /etc_ro/ss/
 	$(ROMFSINST) -p +x $(THISDIR)/$(SRC_SSR_NAME)/src/ss-redir /usr/bin/ssr-redir
 	$(ROMFSINST) -p +x $(THISDIR)/$(SRC_SSR_NAME)/src/ss-local /usr/bin/ssr-local
-	$(ROMFSINST) -p +x $(THISDIR)/$(SRC_SS_NAME)/src/ss-redir /usr/bin/ss-redir
-	$(ROMFSINST) -p +x $(THISDIR)/$(SRC_SS_NAME)/src/ss-local /usr/bin/ss-local
+	$(ROMFSINST) -p +x $(THISDIR)/$(SRC_SS_NAME)/build/bin/ss-redir /usr/bin/ss-redir
+	$(ROMFSINST) -p +x $(THISDIR)/$(SRC_SS_NAME)/build/bin/ss-local /usr/bin/ss-local
 endif
 ifeq ($(CONFIG_FIRMWARE_INCLUDE_SSSERVER),y)
-	$(ROMFSINST) -p +x $(THISDIR)/$(SRC_SS_NAME)/src/ss-server /usr/bin/ss-server
+	$(ROMFSINST) -p +x $(THISDIR)/$(SRC_SS_NAME)/build/bin/ss-server /usr/bin/ss-server
 endif
